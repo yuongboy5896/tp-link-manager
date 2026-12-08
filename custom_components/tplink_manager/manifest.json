@@ -1,11 +1,11 @@
 {
   "domain": "tplink_manager",
   "name": "TP-Link Manager (TL-7DR7270)",
-  "codeowners": [],
+  "codeowners": ["@yuongboy5896"],
   "config_flow": true,
-  "documentation": "https://github.com/local/tp-link-manager",
+  "documentation": "https://github.com/yuongboy5896/tp-link-manager/blob/main/HOMEASSISTANT.md",
   "iot_class": "local_polling",
-  "issue_tracker": "",
+  "issue_tracker": "https://github.com/yuongboy5896/tp-link-manager/issues",
   "requirements": [],
-  "version": "1.0.0"
+  "version": "1.1.0"
 }
