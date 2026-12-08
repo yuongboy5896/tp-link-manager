@@ -1,0 +1,59 @@
+﻿<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>TP-Link 设备上网时间管理</title>
+  <link rel="stylesheet" href="/style.css" />
+</head>
+<body>
+  <header class="top">
+    <div>
+      <h1>TP-Link 设备上网时间</h1>
+      <p class="sub">本地管理 · TL-7DR7270</p>
+    </div>
+    <div class="status" id="statusBox">检查中…</div>
+  </header>
+
+  <main>
+    <section class="panel">
+      <div class="panel-head">
+        <h2>设备列表</h2>
+        <button type="button" id="btnRefresh" class="btn">刷新</button>
+      </div>
+      <div id="deviceList" class="device-list">加载中…</div>
+    </section>
+
+    <section class="panel" id="rulePanel" hidden>
+      <div class="panel-head">
+        <h2>上网时间规则 · <span id="selectedName"></span></h2>
+        <button type="button" id="btnAddRule" class="btn primary">新增规则</button>
+      </div>
+      <p class="hint">规则表示该时段将限制/控制设备上网（与路由器家长控制类「上网时间」一致）。保存/删除会写入路由器，请确认后再操作。</p>
+      <div id="ruleList" class="rule-list"></div>
+    </section>
+  </main>
+
+  <dialog id="ruleDialog">
+    <form method="dialog" id="ruleForm">
+      <h3 id="dialogTitle">编辑上网时间</h3>
+      <label>名称<input name="name" maxlength="32" required placeholder="例如：工作日晚上" /></label>
+      <div class="row">
+        <label>开始<input name="start_time" type="time" required value="21:00" /></label>
+        <label>结束<input name="end_time" type="time" required value="07:00" /></label>
+      </div>
+      <fieldset>
+        <legend>重复</legend>
+        <div class="days" id="dayChecks"></div>
+      </fieldset>
+      <p class="warn">此操作会修改路由器现有上网时间配置，请确认不影响你需要保留的规则。</p>
+      <menu>
+        <button type="button" class="btn" id="btnCancelDialog" value="cancel">取消</button>
+        <button type="submit" class="btn primary" id="btnSaveRule" value="default">确认保存</button>
+      </menu>
+    </form>
+  </dialog>
+
+  <script src="/app.js" type="module"></script>
+</body>
+</html>

@@ -1,0 +1,178 @@
+import { normalizeMac, WEEK_KEYS } from "./router-client.js";
+
+function uid(prefix) {
+  return `${prefix}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
+}
+
+const seedDevices = [
+  {
+    key: "host_phone",
+    name: "小明的手机",
+    hostname: "Xiaomi-15",
+    ip: "192.168.0.12",
+    mac: "AA-BB-CC-11-22-33",
+    online: true,
+    blocked: false,
+    type: "1",
+    type_label: "无线",
+    ssid: "TP-LINK_7270",
+    wifi_mode: "1",
+    up_speed: 120,
+    down_speed: 4500,
+    parent_mac: "",
+  },
+  {
+    key: "host_pad",
+    name: "客厅平板",
+    hostname: "iPad",
+    ip: "192.168.0.18",
+    mac: "AA-BB-CC-44-55-66",
+    online: true,
+    blocked: false,
+    type: "1",
+    type_label: "无线",
+    ssid: "TP-LINK_7270",
+    wifi_mode: "0",
+    up_speed: 40,
+    down_speed: 900,
+    parent_mac: "",
+  },
+  {
+    key: "host_pc",
+    name: "书房电脑",
+    hostname: "DESKTOP-HOME",
+    ip: "192.168.0.20",
+    mac: "11-22-33-44-55-66",
+    online: true,
+    blocked: false,
+    type: "0",
+    type_label: "有线",
+    ssid: "",
+    wifi_mode: "",
+    up_speed: 800,
+    down_speed: 12000,
+    parent_mac: "",
+  },
+  {
+    key: "host_old",
+    name: "旧手机",
+    hostname: "Android-old",
+    ip: "192.168.0.55",
+    mac: "DE-AD-BE-EF-00-01",
+    online: false,
+    blocked: false,
+    type: "1",
+    type_label: "无线",
+    ssid: "TP-LINK_7270",
+    wifi_mode: "0",
+    up_speed: 0,
+    down_speed: 0,
+    parent_mac: "",
+  },
+];
+
+function defaultDays() {
+  return {
+    mon: true,
+    tue: true,
+    wed: true,
+    thu: true,
+    fri: true,
+    sat: false,
+    sun: false,
+  };
+}
+
+export class MockStore {
+  constructor() {
+    this.devices = seedDevices.map((d) => ({ ...d }));
+    this.rules = [
+      {
+        key: "limit_phone_1",
+        name: "工作日晚上",
+        mac: "AA-BB-CC-11-22-33",
+        start_time: "21:00",
+        end_time: "07:00",
+        days: defaultDays(),
+        enable: true,
+      },
+      {
+        key: "limit_pad_1",
+        name: "周末白天",
+        mac: "AA-BB-CC-44-55-66",
+        start_time: "09:00",
+        end_time: "21:00",
+        days: {
+          mon: false,
+          tue: false,
+          wed: false,
+          thu: false,
+          fri: false,
+          sat: true,
+          sun: true,
+        },
+        enable: true,
+      },
+    ];
+  }
+
+  async login() {
+    return { ok: true, encrypt_type: "mock" };
+  }
+
+  async listDevices() {
+    return this.devices.map((d) => ({ ...d }));
+  }
+
+  async listTimeRules(macFilter) {
+    const mac = macFilter ? normalizeMac(macFilter) : "";
+    return this.rules
+      .filter((r) => !mac || r.mac === mac)
+      .map((r) => ({ ...r, days: { ...r.days } }));
+  }
+
+  async createTimeRule(input) {
+    const mac = normalizeMac(input.mac);
+    if (!mac) throw new Error("缺少设备 MAC");
+    const rule = {
+      key: uid("limit"),
+      name: String(input.name || "上网时段").slice(0, 32),
+      mac,
+      start_time: input.start_time || "00:00",
+      end_time: input.end_time || "23:59",
+      days: { ...defaultDays(), ...(input.days || {}) },
+      enable: true,
+    };
+    for (const d of WEEK_KEYS) rule.days[d] = Boolean(rule.days[d]);
+    this.rules.push(rule);
+    return { ok: true, rule };
+  }
+
+  async updateTimeRule(key, input) {
+    const idx = this.rules.findIndex((r) => r.key === key);
+    if (idx < 0) throw new Error("规则不存在");
+    const prev = this.rules[idx];
+    const next = {
+      ...prev,
+      name: input.name != null ? String(input.name).slice(0, 32) : prev.name,
+      mac: input.mac ? normalizeMac(input.mac) : prev.mac,
+      start_time: input.start_time || prev.start_time,
+      end_time: input.end_time || prev.end_time,
+      days: { ...prev.days, ...(input.days || {}) },
+    };
+    for (const d of WEEK_KEYS) next.days[d] = Boolean(next.days[d]);
+    this.rules[idx] = next;
+    return { ok: true, rule: next };
+  }
+
+  async deleteTimeRule(key) {
+    const before = this.rules.length;
+    this.rules = this.rules.filter((r) => r.key !== key);
+    if (this.rules.length === before) throw new Error("规则不存在");
+    return { ok: true };
+  }
+
+  async ping() {
+    return { ok: true, device_count: this.devices.length };
+  }
+}

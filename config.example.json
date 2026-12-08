@@ -1,0 +1,8 @@
+{
+  "router_host": "192.168.0.1",
+  "router_password": "在此填写路由器管理密码",
+  "listen_host": "127.0.0.1",
+  "listen_port": 8787,
+  "mock": false,
+  "request_timeout_ms": 10000
+}
