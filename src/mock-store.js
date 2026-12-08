@@ -209,6 +209,28 @@ export class MockStore {
           : [-1, -1, -1, -1, -1, -1, -1],
       key: null,
     });
+    const usageSeed = {
+      "AA-BB-CC-11-22-33": {
+        online_minutes: 186,
+        apps: [
+          { id: "01001", name: "微信", minutes: 90 },
+          { id: "04056", name: "抖音", minutes: 45 },
+          { id: "65535", name: "其他", minutes: 51 },
+        ],
+      },
+      "AA-BB-CC-44-55-66": {
+        online_minutes: 98,
+        apps: [
+          { id: "01003", name: "企业微信", minutes: 40 },
+          { id: "11201", name: "王者荣耀", minutes: 35 },
+          { id: "65535", name: "其他", minutes: 23 },
+        ],
+      },
+    };
+    const seeded = usageSeed[macN] || {
+      online_minutes: 30,
+      apps: [{ id: "65535", name: "其他", minutes: 30 }],
+    };
     return {
       device,
       rule_key: null,
@@ -225,6 +247,12 @@ export class MockStore {
         video: mkApp("视频直播", "104", apps.video),
       },
       time_windows: await this.listTimeRules(macN),
+      usage: {
+        available: true,
+        online_minutes: seeded.online_minutes,
+        hourly_minutes: [],
+        apps: seeded.apps,
+      },
     };
   }
 

@@ -28,7 +28,18 @@ const el = {
   durationMinutes: document.getElementById("durationMinutes"),
   gameMinutes: document.getElementById("gameMinutes"),
   videoMinutes: document.getElementById("videoMinutes"),
+  usageTotal: document.getElementById("usageTotal"),
+  usageApps: document.getElementById("usageApps"),
 };
+
+function formatMinutes(mins) {
+  const n = Math.max(0, Math.round(Number(mins) || 0));
+  const h = Math.floor(n / 60);
+  const m = n % 60;
+  if (h <= 0) return `${m} 分钟`;
+  if (m <= 0) return `${h} 小时`;
+  return `${h} 小时 ${m} 分钟`;
+}
 
 function esc(s) {
   return String(s ?? "")
@@ -98,8 +109,39 @@ async function loadDevices() {
     .join("");
 }
 
+function fillUsage(usage) {
+  if (!usage?.available) {
+    el.usageTotal.textContent = "暂无数据";
+    el.usageApps.innerHTML = `<div class="empty">${esc(
+      usage?.error || "路由器未返回今日统计（可能尚未产生用量）"
+    )}</div>`;
+    return;
+  }
+  el.usageTotal.textContent = `总在线 ${formatMinutes(usage.online_minutes)}`;
+  const apps = usage.apps || [];
+  if (!apps.length) {
+    el.usageApps.innerHTML = `<div class="empty">今日暂无识别到的应用用量</div>`;
+    return;
+  }
+  const max = Math.max(...apps.map((a) => a.minutes), 1);
+  el.usageApps.innerHTML = apps
+    .map((a) => {
+      const pct = Math.max(4, Math.round((a.minutes / max) * 100));
+      return `<div class="usage-row">
+        <div class="usage-row-top">
+          <span class="usage-name">${esc(a.name)}</span>
+          <span class="usage-mins">${esc(formatMinutes(a.minutes))}</span>
+        </div>
+        <div class="usage-bar"><span style="width:${pct}%"></span></div>
+      </div>`;
+    })
+    .join("");
+}
+
 function fillPolicyForm(policy) {
   state.policy = policy;
+  fillUsage(policy.usage);
+
   const dur = policy.online_duration || {};
   setRadio("durationMode", dur.mode || (dur.unlimited ? "unlimited" : "limit"));
   el.durationMinutes.value = dur.daily_minutes ?? 120;
@@ -148,6 +190,8 @@ async function loadPolicy() {
   el.policyPanel.hidden = false;
   el.policyPanel.scrollIntoView({ behavior: "smooth", block: "start" });
   el.ruleList.textContent = "加载中…";
+  el.usageTotal.textContent = "…";
+  el.usageApps.textContent = "加载中…";
   const { policy } = await api(`/api/policy?mac=${encodeURIComponent(state.selectedMac)}`);
   fillPolicyForm(policy);
 }

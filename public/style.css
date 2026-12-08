@@ -192,6 +192,55 @@ menu {
 }
 .empty { color: var(--muted); padding: 0.5rem 0; }
 
+.usage-card {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 0.9rem 1rem 1rem;
+  background: linear-gradient(135deg, #f7fbf8 0%, #fff 55%);
+  margin-bottom: 1rem;
+}
+.usage-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 0.75rem;
+  margin-bottom: 0.25rem;
+}
+.usage-head h3 { margin: 0; font-size: 1rem; }
+.usage-total {
+  font-size: 1.05rem;
+  font-weight: 650;
+  color: var(--accent);
+  white-space: nowrap;
+}
+.usage-apps {
+  display: grid;
+  gap: 0.55rem;
+  margin-top: 0.55rem;
+}
+.usage-row-top {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.75rem;
+  font-size: 0.9rem;
+  margin-bottom: 0.2rem;
+}
+.usage-name { font-weight: 560; }
+.usage-mins { color: var(--muted); white-space: nowrap; }
+.usage-bar {
+  height: 6px;
+  border-radius: 999px;
+  background: #e4ebe6;
+  overflow: hidden;
+}
+.usage-bar > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #1a8f64, #0f6a4d);
+  transition: width 0.35s ease;
+}
+
 .policy-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));

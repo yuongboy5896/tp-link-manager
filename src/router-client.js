@@ -278,6 +278,63 @@ export class RouterClient {
     });
   }
 
+  async _loadAppNameMap() {
+    if (this._appNameMap) return this._appNameMap;
+    const json = await this.ds({
+      method: "get",
+      behave_manage: { table: "app_list" },
+    });
+    const map = new Map();
+    for (const a of flattenTable(json.behave_manage?.app_list)) {
+      map.set(String(a.id), a.name || String(a.id));
+    }
+    map.set("65535", "其他");
+    this._appNameMap = map;
+    return map;
+  }
+
+  _parseTodayStat(stat, nameMap) {
+    const hourly = (stat?.online_time || []).map((n) => Number(n) || 0);
+    const online_minutes = hourly.reduce((a, b) => a + b, 0);
+    const apps = [];
+    for (const item of stat?.apps_time || []) {
+      if (!item || typeof item !== "object") continue;
+      for (const [id, mins] of Object.entries(item)) {
+        const minutes = Number(mins) || 0;
+        if (minutes <= 0) continue;
+        apps.push({
+          id: String(id),
+          name: nameMap.get(String(id)) || `应用 ${id}`,
+          minutes,
+        });
+      }
+    }
+    apps.sort((a, b) => b.minutes - a.minutes || a.name.localeCompare(b.name, "zh"));
+    return {
+      available: true,
+      online_minutes,
+      hourly_minutes: hourly,
+      apps,
+    };
+  }
+
+  /** Today's total online minutes + per-app minutes (router behave_manage stats). */
+  async getTodayUsage(mac) {
+    const macL = macLowerDashed(mac);
+    if (!macL) throw new Error("缺少设备 MAC");
+    const [statJson, nameMap] = await Promise.all([
+      this.ds({
+        method: "do",
+        behave_manage: { get_today_stat_data: { mac: macL } },
+      }),
+      this._loadAppNameMap(),
+    ]);
+    return this._parseTodayStat(
+      statJson.behave_manage?.today_stat_data,
+      nameMap
+    );
+  }
+
   async _loadBehavior() {
     const [timeJson, ruleJson, ipJson] = await Promise.all([
       this.ds({ method: "get", behave_manage: { table: "time_mngt" } }),
@@ -583,6 +640,24 @@ export class RouterClient {
       };
     };
 
+    let usage = {
+      available: false,
+      online_minutes: 0,
+      hourly_minutes: [],
+      apps: [],
+    };
+    try {
+      usage = await this.getTodayUsage(macN);
+    } catch (err) {
+      usage = {
+        available: false,
+        online_minutes: 0,
+        hourly_minutes: [],
+        apps: [],
+        error: err.message || String(err),
+      };
+    }
+
     return {
       device,
       rule_key: rule?.key || null,
@@ -595,6 +670,7 @@ export class RouterClient {
         video: pickApp(APP_TYPE_VIDEO, "视频直播"),
       },
       time_windows: windows,
+      usage,
     };
   }
 

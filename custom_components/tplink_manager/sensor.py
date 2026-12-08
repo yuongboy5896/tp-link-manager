@@ -2,8 +2,12 @@
 
 from __future__ import annotations
 
-from homeassistant.components.sensor import SensorEntity
+from homeassistant.components.sensor import (
+    SensorEntity,
+    SensorStateClass,
+)
 from homeassistant.config_entries import ConfigEntry
+from homeassistant.const import UnitOfTime
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity import DeviceInfo
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
@@ -23,6 +27,7 @@ async def async_setup_entry(
         mac = device["mac"]
         entities.append(DeviceOnlineSensor(coordinator, entry, mac))
         entities.append(DeviceIpSensor(coordinator, entry, mac))
+        entities.append(DeviceTodayOnlineSensor(coordinator, entry, mac))
         entities.append(DeviceDurationSensor(coordinator, entry, mac))
         entities.append(DeviceGameSensor(coordinator, entry, mac))
         entities.append(DeviceVideoSensor(coordinator, entry, mac))
@@ -88,6 +93,41 @@ class DeviceIpSensor(_DeviceBase):
     @property
     def native_value(self) -> str:
         return self._device.get("ip") or "unknown"
+
+
+class DeviceTodayOnlineSensor(_DeviceBase):
+    _attr_name = "今日在线时长"
+    _attr_icon = "mdi:clock-outline"
+    _attr_native_unit_of_measurement = UnitOfTime.MINUTES
+    _attr_state_class = SensorStateClass.TOTAL_INCREASING
+
+    def __init__(self, coordinator, entry, mac) -> None:
+        super().__init__(coordinator, entry, mac)
+        self._attr_unique_id = f"{mac}_today_online_minutes"
+
+    @property
+    def _usage(self) -> dict:
+        return self._policy.get("usage") or {}
+
+    @property
+    def native_value(self) -> int | None:
+        usage = self._usage
+        if not usage.get("available"):
+            return None
+        return int(usage.get("online_minutes") or 0)
+
+    @property
+    def extra_state_attributes(self) -> dict:
+        usage = self._usage
+        apps = usage.get("apps") or []
+        return {
+            "available": bool(usage.get("available")),
+            "apps": apps,
+            "top_apps": ", ".join(
+                f"{a.get('name')}:{a.get('minutes')}m" for a in apps[:8]
+            ),
+            "error": usage.get("error"),
+        }
 
 
 class DeviceDurationSensor(_DeviceBase):

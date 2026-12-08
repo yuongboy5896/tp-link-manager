@@ -44,6 +44,7 @@ npm run start:mock
 ## 功能
 
 - 设备列表：名称、IP、MAC、在线/离线、有线/无线等
+- **今日用量显示**：总在线时长 + 各应用在线时长（来自路由器行为统计）
 - **设备允许上网时长**：每日累计分钟数（或不限制）
 - **应用控制**：游戏、视频直播 — 不限制 / 每日限时 / 禁止
 - 允许上网时间段（可选）：按星期与起止时间
@@ -65,6 +66,7 @@ npm run start:mock
 - 登录前 `get_encrypt_info`；本机实测 `encrypt_type` 含 `"3"`，密码字段为 `md5(明文 + ":" + nonce)`
 - 设备：`hosts_info` 的 `online_host` / `offline_host`
 - 策略：本机固件走「行为管理」`behave_manage`
+  - 今日用量：`get_today_stat_data`（`online_time` 按小时分钟累加，`apps_time` 映射 `app_list`）
   - 设备时长：`rule.limit`（周一到周日分钟数，`-1` 不限制）
   - 应用时长：`app_rule`（`app_type` `112`=游戏，`104`=视频直播）
   - 禁止应用：`rule.forbid_app_type`
@@ -74,7 +76,7 @@ npm run start:mock
 
 自定义集成见 `custom_components/tplink_manager/`，安装与自动化示例见 [HOMEASSISTANT.md](./HOMEASSISTANT.md)。
 
-可在 HA 中：查看设备在线状态、设置每日上网时长、控制游戏/视频直播（限时或禁止）。
+可在 HA 中：查看设备在线状态与今日在线时长（含应用用量属性）、设置每日上网时长、控制游戏/视频直播（限时或禁止）。
 
 ## 目录
 

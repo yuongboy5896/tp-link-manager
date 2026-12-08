@@ -224,6 +224,68 @@ class TPLinkRouter:
         data = await self.ds({"method": "get", "behave_manage": {"table": "app_rule"}})
         return flatten_table(data.get("behave_manage", {}).get("app_rule"))
 
+    async def _load_app_name_map(self) -> dict[str, str]:
+        if getattr(self, "_app_name_map", None):
+            return self._app_name_map
+        data = await self.ds({"method": "get", "behave_manage": {"table": "app_list"}})
+        mapping: dict[str, str] = {"65535": "其他"}
+        for app in flatten_table(data.get("behave_manage", {}).get("app_list")):
+            app_id = str(app.get("id") or "")
+            if app_id:
+                mapping[app_id] = str(app.get("name") or app_id)
+        self._app_name_map = mapping
+        return mapping
+
+    @staticmethod
+    def _parse_today_stat(
+        stat: dict[str, Any] | None, name_map: dict[str, str]
+    ) -> dict[str, Any]:
+        hourly = [int(float(x or 0)) for x in (stat or {}).get("online_time") or []]
+        online_minutes = sum(hourly)
+        apps: list[dict[str, Any]] = []
+        for item in (stat or {}).get("apps_time") or []:
+            if not isinstance(item, dict):
+                continue
+            for app_id, mins in item.items():
+                try:
+                    minutes = int(float(mins or 0))
+                except (TypeError, ValueError):
+                    minutes = 0
+                if minutes <= 0:
+                    continue
+                apps.append(
+                    {
+                        "id": str(app_id),
+                        "name": name_map.get(str(app_id), f"应用 {app_id}"),
+                        "minutes": minutes,
+                    }
+                )
+        apps.sort(key=lambda a: (-a["minutes"], a["name"]))
+        return {
+            "available": True,
+            "online_minutes": online_minutes,
+            "hourly_minutes": hourly,
+            "apps": apps,
+        }
+
+    async def get_today_usage(self, mac: str) -> dict[str, Any]:
+        mac_l = mac_lower(mac)
+        if not mac_l:
+            raise RouterError("缺少设备 MAC")
+        stat_j, name_map = (
+            await self.ds(
+                {
+                    "method": "do",
+                    "behave_manage": {"get_today_stat_data": {"mac": mac_l}},
+                }
+            ),
+            await self._load_app_name_map(),
+        )
+        return self._parse_today_stat(
+            (stat_j.get("behave_manage") or {}).get("today_stat_data"),
+            name_map,
+        )
+
     @staticmethod
     def _parse_limit(limit: Any) -> dict[str, Any]:
         raw = limit if isinstance(limit, list) else []
@@ -370,6 +432,19 @@ class TPLinkRouter:
             "time_windows": windows,
         }
 
+    async def _attach_usage(self, policy: dict[str, Any], mac: str) -> dict[str, Any]:
+        try:
+            policy["usage"] = await self.get_today_usage(mac)
+        except RouterError as err:
+            policy["usage"] = {
+                "available": False,
+                "online_minutes": 0,
+                "hourly_minutes": [],
+                "apps": [],
+                "error": str(err),
+            }
+        return policy
+
     async def get_device_policy(self, mac: str) -> dict[str, Any]:
         mac_n = normalize_mac(mac)
         devices = await self.list_devices()
@@ -379,15 +454,17 @@ class TPLinkRouter:
         )
         bundle = await self._load_behavior()
         app_rules = await self._load_app_rules()
-        return self._policy_from_cache(device, bundle, app_rules)
+        policy = self._policy_from_cache(device, bundle, app_rules)
+        return await self._attach_usage(policy, mac_n)
 
     async def get_all_policies(self) -> dict[str, Any]:
         devices = await self.list_devices()
         bundle = await self._load_behavior()
         app_rules = await self._load_app_rules()
-        policies = {
-            d["mac"]: self._policy_from_cache(d, bundle, app_rules) for d in devices
-        }
+        policies: dict[str, dict[str, Any]] = {}
+        for d in devices:
+            policy = self._policy_from_cache(d, bundle, app_rules)
+            policies[d["mac"]] = await self._attach_usage(policy, d["mac"])
         return {"devices": devices, "policies": policies}
 
     async def _ensure_device_rule(self, mac: str, time_key: str | None = None) -> str:
