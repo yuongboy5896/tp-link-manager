@@ -192,7 +192,56 @@ menu {
 }
 .empty { color: var(--muted); padding: 0.5rem 0; }
 
+.policy-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.9rem;
+  margin-bottom: 1.2rem;
+}
+.policy-card {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 0.9rem 1rem 1rem;
+  background: #fff;
+}
+.policy-card h3 { margin: 0 0 0.35rem; font-size: 1rem; }
+.card-tip { margin: 0 0 0.7rem; color: var(--muted); font-size: 0.85rem; }
+.mode-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.55rem 0.9rem;
+  margin-bottom: 0.65rem;
+}
+.mode-row label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  font-size: 0.9rem;
+}
+.minutes-label {
+  display: grid;
+  gap: 0.25rem;
+  font-size: 0.88rem;
+  margin-bottom: 0.75rem;
+  max-width: 12rem;
+}
+.minutes-label input {
+  padding: 0.45rem 0.55rem;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  font: inherit;
+}
+.app-block {
+  padding: 0.55rem 0 0.2rem;
+  border-top: 1px dashed var(--line);
+  margin-top: 0.35rem;
+}
+.app-block:first-of-type { border-top: 0; margin-top: 0; padding-top: 0; }
+.subhead { margin-top: 0.4rem; }
+.subhead h3 { margin: 0; font-size: 1rem; }
+
 @media (max-width: 640px) {
+  .policy-grid { grid-template-columns: 1fr; }
   .top { flex-direction: column; }
   .days { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .device, .rule { grid-template-columns: 1fr; }

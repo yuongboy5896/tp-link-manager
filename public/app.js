@@ -11,20 +11,23 @@ const DAY_LABELS = [
 const state = {
   devices: [],
   selectedMac: null,
-  rules: [],
+  policy: null,
   editingKey: null,
 };
 
 const el = {
   statusBox: document.getElementById("statusBox"),
   deviceList: document.getElementById("deviceList"),
-  rulePanel: document.getElementById("rulePanel"),
+  policyPanel: document.getElementById("policyPanel"),
   selectedName: document.getElementById("selectedName"),
   ruleList: document.getElementById("ruleList"),
   dialog: document.getElementById("ruleDialog"),
   form: document.getElementById("ruleForm"),
   dialogTitle: document.getElementById("dialogTitle"),
   dayChecks: document.getElementById("dayChecks"),
+  durationMinutes: document.getElementById("durationMinutes"),
+  gameMinutes: document.getElementById("gameMinutes"),
+  videoMinutes: document.getElementById("videoMinutes"),
 };
 
 function esc(s) {
@@ -43,6 +46,15 @@ async function api(path, options = {}) {
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
   return data;
+}
+
+function setRadio(name, value) {
+  const node = document.querySelector(`input[name="${name}"][value="${value}"]`);
+  if (node) node.checked = true;
+}
+
+function getRadio(name) {
+  return document.querySelector(`input[name="${name}"]:checked`)?.value;
 }
 
 function initDays(selected = {}) {
@@ -80,60 +92,153 @@ async function loadDevices() {
             <span>${esc(d.type_label || "")}</span>
           </div>
         </div>
-        <button type="button" class="btn" data-select="${esc(d.mac)}">管理时段</button>
+        <button type="button" class="btn" data-select="${esc(d.mac)}">设置策略</button>
       </div>`;
     })
     .join("");
 }
 
-async function loadRules() {
+function fillPolicyForm(policy) {
+  state.policy = policy;
+  const dur = policy.online_duration || {};
+  setRadio("durationMode", dur.mode || (dur.unlimited ? "unlimited" : "limit"));
+  el.durationMinutes.value = dur.daily_minutes ?? 120;
+  el.durationMinutes.disabled = (dur.mode || "unlimited") === "unlimited";
+
+  const game = policy.apps?.game || { mode: "unlimited" };
+  const video = policy.apps?.video || { mode: "unlimited" };
+  setRadio("gameMode", game.mode || "unlimited");
+  setRadio("videoMode", video.mode || "unlimited");
+  el.gameMinutes.value = game.daily_minutes ?? 60;
+  el.videoMinutes.value = video.daily_minutes ?? 45;
+  el.gameMinutes.disabled = game.mode !== "limit";
+  el.videoMinutes.disabled = video.mode !== "limit";
+
+  const rules = policy.time_windows || [];
+  if (!rules.length) {
+    el.ruleList.innerHTML = `<div class="empty">暂无时间段限制（全天可上网，仍受上方每日时长约束）。</div>`;
+  } else {
+    el.ruleList.innerHTML = rules
+      .map((r) => {
+        const days =
+          DAY_LABELS.filter(([k]) => r.days?.[k]).map(([, l]) => `周${l}`).join("、") ||
+          "无";
+        return `<div class="rule" data-key="${esc(r.key)}">
+          <div>
+            <div><strong>${esc(r.name || "未命名")}</strong></div>
+            <div class="meta">
+              <span>${esc(r.start_time)} – ${esc(r.end_time)}</span>
+              <span>${esc(days)}</span>
+            </div>
+          </div>
+          <div class="rule-actions">
+            <button type="button" class="btn" data-edit="${esc(r.key)}" ${r.system ? "disabled" : ""}>编辑</button>
+            <button type="button" class="btn danger" data-del="${esc(r.key)}" ${r.system ? "disabled" : ""}>删除</button>
+          </div>
+        </div>`;
+      })
+      .join("");
+  }
+}
+
+async function loadPolicy() {
   if (!state.selectedMac) return;
   const device = state.devices.find((d) => d.mac === state.selectedMac);
   el.selectedName.textContent = device ? device.name : state.selectedMac;
-  el.rulePanel.hidden = false;
-  el.rulePanel.scrollIntoView({ behavior: "smooth", block: "start" });
+  el.policyPanel.hidden = false;
+  el.policyPanel.scrollIntoView({ behavior: "smooth", block: "start" });
   el.ruleList.textContent = "加载中…";
-  const { rules } = await api(`/api/time-rules?mac=${encodeURIComponent(state.selectedMac)}`);
-  state.rules = rules;
-  if (!rules.length) {
-    el.ruleList.innerHTML = `<div class="empty">该设备暂无上网时间规则。可点击右上角「新增规则」添加（对应路由器「行为管理」中的允许上网时段）。</div>`;
+  const { policy } = await api(`/api/policy?mac=${encodeURIComponent(state.selectedMac)}`);
+  fillPolicyForm(policy);
+}
+
+async function saveDuration() {
+  if (!state.selectedMac) return;
+  const mode = getRadio("durationMode") || "unlimited";
+  const minutes = Number(el.durationMinutes.value);
+  if (mode === "limit" && (!Number.isFinite(minutes) || minutes < 0)) {
+    alert("请填写有效的每日分钟数");
     return;
   }
-  el.ruleList.innerHTML = rules
-    .map((r) => {
-      const days = DAY_LABELS.filter(([k]) => r.days?.[k]).map(([, l]) => `周${l}`).join("、") || "无";
-      return `<div class="rule" data-key="${esc(r.key)}">
-        <div>
-          <div><strong>${esc(r.name || "未命名")}</strong></div>
-          <div class="meta">
-            <span>${esc(r.start_time)} – ${esc(r.end_time)}</span>
-            <span>${esc(days)}</span>
-          </div>
-        </div>
-        <div class="rule-actions">
-          <button type="button" class="btn" data-edit="${esc(r.key)}" ${r.system ? "disabled" : ""}>编辑</button>
-          <button type="button" class="btn danger" data-del="${esc(r.key)}" ${r.system ? "disabled" : ""}>删除</button>
-        </div>
-      </div>`;
-    })
-    .join("");
+  if (!window.confirm("确认将「设备允许上网时长」写入路由器？")) return;
+  try {
+    await api("/api/policy/duration", {
+      method: "PUT",
+      body: JSON.stringify({
+        mac: state.selectedMac,
+        unlimited: mode === "unlimited",
+        daily_minutes: mode === "limit" ? minutes : null,
+        confirm: true,
+      }),
+    });
+    await loadPolicy();
+    alert("上网时长已保存");
+  } catch (err) {
+    alert(`保存失败：${err.message}`);
+  }
+}
+
+async function saveApps() {
+  if (!state.selectedMac) return;
+  const gameMode = getRadio("gameMode") || "unlimited";
+  const videoMode = getRadio("videoMode") || "unlimited";
+  const gameMinutes = Number(el.gameMinutes.value);
+  const videoMinutes = Number(el.videoMinutes.value);
+  if (gameMode === "limit" && (!Number.isFinite(gameMinutes) || gameMinutes < 0)) {
+    alert("请填写游戏每日分钟数");
+    return;
+  }
+  if (videoMode === "limit" && (!Number.isFinite(videoMinutes) || videoMinutes < 0)) {
+    alert("请填写视频直播每日分钟数");
+    return;
+  }
+  if (!window.confirm("确认将「游戏 / 视频直播」应用控制写入路由器？")) return;
+  try {
+    await api("/api/policy/apps", {
+      method: "PUT",
+      body: JSON.stringify({
+        mac: state.selectedMac,
+        confirm: true,
+        game: {
+          mode: gameMode,
+          daily_minutes: gameMode === "limit" ? gameMinutes : null,
+        },
+        video: {
+          mode: videoMode,
+          daily_minutes: videoMode === "limit" ? videoMinutes : null,
+        },
+      }),
+    });
+    await loadPolicy();
+    alert("应用控制已保存");
+  } catch (err) {
+    alert(`保存失败：${err.message}`);
+  }
 }
 
 function openCreate() {
   state.editingKey = null;
-  el.dialogTitle.textContent = "新增上网时间";
-  el.form.name.value = "上网时段";
-  el.form.start_time.value = "21:00";
-  el.form.end_time.value = "07:00";
-  initDays({ mon: true, tue: true, wed: true, thu: true, fri: true, sat: false, sun: false });
+  el.dialogTitle.textContent = "新增上网时间段";
+  el.form.name.value = "允许上网时段";
+  el.form.start_time.value = "08:00";
+  el.form.end_time.value = "22:00";
+  initDays({
+    mon: true,
+    tue: true,
+    wed: true,
+    thu: true,
+    fri: true,
+    sat: true,
+    sun: true,
+  });
   el.dialog.showModal();
 }
 
 function openEdit(key) {
-  const rule = state.rules.find((r) => r.key === key);
+  const rule = (state.policy?.time_windows || []).find((r) => r.key === key);
   if (!rule) return;
   state.editingKey = key;
-  el.dialogTitle.textContent = "修改上网时间";
+  el.dialogTitle.textContent = "修改上网时间段";
   el.form.name.value = rule.name || "";
   el.form.start_time.value = rule.start_time || "00:00";
   el.form.end_time.value = rule.end_time || "23:59";
@@ -159,9 +264,7 @@ function collectForm() {
 async function saveRule(ev) {
   ev.preventDefault();
   if (!state.selectedMac) return;
-  if (!window.confirm("确认将此上网时间规则写入路由器？（mock 模式下仅写入本地假数据）")) {
-    return;
-  }
+  if (!window.confirm("确认将此时间段写入路由器？")) return;
   const payload = collectForm();
   try {
     if (state.editingKey) {
@@ -176,20 +279,20 @@ async function saveRule(ev) {
       });
     }
     el.dialog.close();
-    await loadRules();
+    await loadPolicy();
   } catch (err) {
     alert(`保存失败：${err.message}`);
   }
 }
 
 async function deleteRule(key) {
-  if (!window.confirm("确认删除该上网时间规则？此操作可能影响设备上网。")) return;
+  if (!window.confirm("确认删除该时间段？")) return;
   try {
     await api(`/api/time-rules/${encodeURIComponent(key)}`, {
       method: "DELETE",
       body: JSON.stringify({ confirm: true }),
     });
-    await loadRules();
+    await loadPolicy();
   } catch (err) {
     alert(`删除失败：${err.message}`);
   }
@@ -199,7 +302,7 @@ document.getElementById("btnRefresh").addEventListener("click", async () => {
   try {
     await loadStatus();
     await loadDevices();
-    if (state.selectedMac) await loadRules();
+    if (state.selectedMac) await loadPolicy();
   } catch (err) {
     alert(err.message);
   }
@@ -207,7 +310,25 @@ document.getElementById("btnRefresh").addEventListener("click", async () => {
 
 document.getElementById("btnAddRule").addEventListener("click", openCreate);
 document.getElementById("btnCancelDialog").addEventListener("click", () => el.dialog.close());
+document.getElementById("btnSaveDuration").addEventListener("click", saveDuration);
+document.getElementById("btnSaveApps").addEventListener("click", saveApps);
 el.form.addEventListener("submit", saveRule);
+
+document.querySelectorAll('input[name="durationMode"]').forEach((n) => {
+  n.addEventListener("change", () => {
+    el.durationMinutes.disabled = getRadio("durationMode") !== "limit";
+  });
+});
+document.querySelectorAll('input[name="gameMode"]').forEach((n) => {
+  n.addEventListener("change", () => {
+    el.gameMinutes.disabled = getRadio("gameMode") !== "limit";
+  });
+});
+document.querySelectorAll('input[name="videoMode"]').forEach((n) => {
+  n.addEventListener("change", () => {
+    el.videoMinutes.disabled = getRadio("videoMode") !== "limit";
+  });
+});
 
 el.deviceList.addEventListener("click", async (ev) => {
   const btn = ev.target.closest("[data-select]");
@@ -217,12 +338,11 @@ el.deviceList.addEventListener("click", async (ev) => {
   state.selectedMac = mac;
   try {
     await loadDevices();
-    await loadRules();
+    await loadPolicy();
   } catch (err) {
-    el.rulePanel.hidden = false;
-    el.rulePanel.scrollIntoView({ behavior: "smooth", block: "start" });
-    el.ruleList.innerHTML = `<div class="empty">加载时段失败：${esc(err.message)}</div>`;
-    alert(`管理时段失败：${err.message}`);
+    el.policyPanel.hidden = false;
+    el.ruleList.innerHTML = `<div class="empty">加载策略失败：${esc(err.message)}</div>`;
+    alert(`加载策略失败：${err.message}`);
   }
 });
 

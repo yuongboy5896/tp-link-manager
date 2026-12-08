@@ -44,7 +44,9 @@ npm run start:mock
 ## 功能
 
 - 设备列表：名称、IP、MAC、在线/离线、有线/无线等
-- 上网时间规则：按设备查看、新增、修改、删除
+- **设备允许上网时长**：每日累计分钟数（或不限制）
+- **应用控制**：游戏、视频直播 — 不限制 / 每日限时 / 禁止
+- 允许上网时间段（可选）：按星期与起止时间
 - 写操作需在界面二次确认（`confirm`），降低误改风险
 - 服务端不打印、不把密码返回给前端
 
@@ -62,7 +64,11 @@ npm run start:mock
 - 产品页确认：`TL-7DR7270`，接口风格为 TP-Link `stok` + `/ds`
 - 登录前 `get_encrypt_info`；本机实测 `encrypt_type` 含 `"3"`，密码字段为 `md5(明文 + ":" + nonce)`
 - 设备：`hosts_info` 的 `online_host` / `offline_host`
-- 上网时间：本机固件走「行为管理」`behave_manage`（`time_mngt` 时段计划 + `rule` 按 MAC/IP 组绑定），不是空的 `hosts_info.limit_time`
+- 策略：本机固件走「行为管理」`behave_manage`
+  - 设备时长：`rule.limit`（周一到周日分钟数，`-1` 不限制）
+  - 应用时长：`app_rule`（`app_type` `112`=游戏，`104`=视频直播）
+  - 禁止应用：`rule.forbid_app_type`
+  - 允许时间段：`time_mngt` + `rule.time`
 
 ## 目录
 

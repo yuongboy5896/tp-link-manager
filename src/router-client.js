@@ -2,6 +2,8 @@ import crypto from "node:crypto";
 import { URL } from "node:url";
 
 const WEEK_KEYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
+export const APP_TYPE_GAME = "112";
+export const APP_TYPE_VIDEO = "104";
 
 /** Match browser: encode string values inside JSON body. */
 function encodeJsonBody(obj) {
@@ -369,14 +371,17 @@ export class RouterClient {
     );
 
     if (existing) {
+      if (!timeKeyToAdd) return existing.key;
       const times = Array.isArray(existing.time) ? [...existing.time] : [];
-      if (timeKeyToAdd && !times.includes(timeKeyToAdd)) times.push(timeKeyToAdd);
-      await this.ds({
-        method: "set",
-        behave_manage: {
-          [existing.key]: { time: times },
-        },
-      });
+      if (!times.includes(timeKeyToAdd)) {
+        times.push(timeKeyToAdd);
+        await this.ds({
+          method: "set",
+          behave_manage: {
+            [existing.key]: { time: times },
+          },
+        });
+      }
       return existing.key;
     }
 
@@ -483,6 +488,237 @@ export class RouterClient {
     if (!stillUsed) {
       await this.ds({ method: "delete", behave_manage: { name: [key] } });
     }
+    return { ok: true };
+  }
+
+  async _loadAppRules() {
+    const json = await this.ds({ method: "get", behave_manage: { table: "app_rule" } });
+    return flattenTable(json.behave_manage?.app_rule);
+  }
+
+  _parseLimitArray(limit) {
+    const raw = Array.isArray(limit) ? limit : [];
+    const mins = WEEK_KEYS.map((_, i) => {
+      const v = raw[i];
+      if (v === undefined || v === null || String(v) === "-1") return -1;
+      const n = Number(v);
+      return Number.isFinite(n) ? n : -1;
+    });
+    const unlimited = mins.every((m) => m < 0);
+    return {
+      unlimited,
+      minutes_per_day: mins,
+      // Convenience: first non-negative weekday value, else first weekend, else null
+      daily_minutes: unlimited
+        ? null
+        : mins.find((m) => m >= 0) ?? null,
+    };
+  }
+
+  _limitFromDaily(minutes, unlimited) {
+    if (unlimited || minutes == null || Number(minutes) < 0) {
+      return [-1, -1, -1, -1, -1, -1, -1];
+    }
+    const n = Math.max(0, Math.min(24 * 60, Math.round(Number(minutes))));
+    return [n, n, n, n, n, n, n];
+  }
+
+  _findMacRule(bundle, mac) {
+    const macN = normalizeMac(mac);
+    return bundle.rules.find(
+      (r) => String(r.addr_type) === "1" && normalizeMac(r.addr) === macN
+    );
+  }
+
+  async getDevicePolicy(mac) {
+    const macN = normalizeMac(mac);
+    if (!macN) throw new Error("缺少设备 MAC");
+    const devices = await this.listDevices();
+    const device = devices.find((d) => d.mac === macN) || { mac: macN, ip: "", name: macN };
+    const bundle = await this._loadBehavior();
+    const appRules = await this._loadAppRules();
+    const rule = this._findMacRule(bundle, macN);
+    const windows = await this.listTimeRules(macN);
+
+    const duration = this._parseLimitArray(rule?.limit);
+    const forbid = new Set(
+      (rule?.forbid_app_type || []).map((x) => String(x))
+    );
+
+    const pickApp = (typeId, label) => {
+      const ar = appRules.find(
+        (a) =>
+          normalizeMac(a.addr) === macN &&
+          Array.isArray(a.app_type) &&
+          a.app_type.map(String).includes(String(typeId))
+      );
+      if (forbid.has(String(typeId))) {
+        return {
+          type_id: String(typeId),
+          label,
+          mode: "forbid",
+          daily_minutes: null,
+          minutes_per_day: [-1, -1, -1, -1, -1, -1, -1],
+          key: ar?.key || null,
+        };
+      }
+      if (ar) {
+        const lim = this._parseLimitArray(ar.limit);
+        return {
+          type_id: String(typeId),
+          label,
+          mode: lim.unlimited ? "unlimited" : "limit",
+          daily_minutes: lim.daily_minutes,
+          minutes_per_day: lim.minutes_per_day,
+          key: ar.key,
+        };
+      }
+      return {
+        type_id: String(typeId),
+        label,
+        mode: "unlimited",
+        daily_minutes: null,
+        minutes_per_day: [-1, -1, -1, -1, -1, -1, -1],
+        key: null,
+      };
+    };
+
+    return {
+      device,
+      rule_key: rule?.key || null,
+      online_duration: {
+        ...duration,
+        mode: duration.unlimited ? "unlimited" : "limit",
+      },
+      apps: {
+        game: pickApp(APP_TYPE_GAME, "游戏"),
+        video: pickApp(APP_TYPE_VIDEO, "视频直播"),
+      },
+      time_windows: windows,
+    };
+  }
+
+  async setOnlineDuration(mac, { unlimited = false, daily_minutes = null, confirm } = {}) {
+    if (!confirm) throw new Error("修改前请确认（confirm: true）");
+    const macN = normalizeMac(mac);
+    if (!macN) throw new Error("缺少设备 MAC");
+    const limit = this._limitFromDaily(daily_minutes, unlimited);
+    const bundle = await this._loadBehavior();
+    let rule = this._findMacRule(bundle, macN);
+    if (!rule) {
+      await this._ensureDeviceRule(macN, null);
+      const again = await this._loadBehavior();
+      rule = this._findMacRule(again, macN);
+    }
+    if (!rule) throw new Error("无法创建设备规则");
+    await this.ds({
+      method: "set",
+      behave_manage: { [rule.key]: { limit } },
+    });
+    return { ok: true, limit };
+  }
+
+  async _nextAppRuleKey(existing) {
+    const used = new Set(existing.map((r) => r.key));
+    for (let i = 1; i < 10000; i++) {
+      const key = `app_rule_${i}`;
+      if (!used.has(key)) return key;
+    }
+    return `app_rule_${Date.now().toString(36)}`;
+  }
+
+  async setAppControl(mac, { game, video, confirm } = {}) {
+    if (!confirm) throw new Error("修改前请确认（confirm: true）");
+    const macN = normalizeMac(mac);
+    if (!macN) throw new Error("缺少设备 MAC");
+    const macL = macLowerDashed(macN);
+
+    const bundle = await this._loadBehavior();
+    let rule = this._findMacRule(bundle, macN);
+    if (!rule) {
+      await this._ensureDeviceRule(macN, null);
+      const again = await this._loadBehavior();
+      rule = this._findMacRule(again, macN);
+    }
+    if (!rule) throw new Error("无法创建设备规则");
+
+    let appRules = await this._loadAppRules();
+    const specs = [
+      { spec: game, typeId: APP_TYPE_GAME, label: "游戏" },
+      { spec: video, typeId: APP_TYPE_VIDEO, label: "视频直播" },
+    ];
+
+    let forbid = new Set((rule.forbid_app_type || []).map(String));
+    let appTypes = new Set((rule.app_type || []).map(String));
+
+    for (const { spec, typeId } of specs) {
+      if (!spec || !spec.mode) continue;
+      const mode = spec.mode; // unlimited | limit | forbid
+      const existing = appRules.find(
+        (a) =>
+          normalizeMac(a.addr) === macN &&
+          Array.isArray(a.app_type) &&
+          a.app_type.map(String).includes(String(typeId))
+      );
+
+      if (mode === "forbid") {
+        forbid.add(String(typeId));
+        appTypes.add(String(typeId));
+        if (existing) {
+          await this.ds({
+            method: "delete",
+            behave_manage: { name: [existing.key] },
+          });
+        }
+      } else if (mode === "unlimited") {
+        forbid.delete(String(typeId));
+        if (existing) {
+          await this.ds({
+            method: "delete",
+            behave_manage: { name: [existing.key] },
+          });
+        }
+      } else if (mode === "limit") {
+        forbid.delete(String(typeId));
+        appTypes.add(String(typeId));
+        const limit = this._limitFromDaily(spec.daily_minutes, false);
+        if (existing) {
+          await this.ds({
+            method: "set",
+            behave_manage: { [existing.key]: { limit, app_type: [String(typeId)] } },
+          });
+        } else {
+          appRules = await this._loadAppRules();
+          const key = await this._nextAppRuleKey(appRules);
+          await this.ds({
+            method: "add",
+            behave_manage: {
+              name: key,
+              table: "app_rule",
+              para: {
+                addr: macL,
+                app_id: [],
+                app_type: [String(typeId)],
+                limit,
+                time: [],
+              },
+            },
+          });
+        }
+      }
+    }
+
+    await this.ds({
+      method: "set",
+      behave_manage: {
+        [rule.key]: {
+          forbid_app_type: [...forbid],
+          app_type: [...appTypes],
+          appdist_enable: forbid.size || appTypes.size ? "1" : rule.appdist_enable || "0",
+        },
+      },
+    });
+
     return { ok: true };
   }
 

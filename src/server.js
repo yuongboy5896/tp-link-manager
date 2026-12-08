@@ -97,6 +97,38 @@ async function handleApi(req, res, pathname) {
       return sendJson(res, 200, { devices });
     }
 
+    if (req.method === "GET" && pathname === "/api/policy") {
+      const url = new URL(req.url, "http://local");
+      const mac = url.searchParams.get("mac") || "";
+      if (!mac) return sendJson(res, 400, { error: "缺少 mac" });
+      const policy = await backend.getDevicePolicy(mac);
+      return sendJson(res, 200, { policy });
+    }
+
+    if (req.method === "PUT" && pathname === "/api/policy/duration") {
+      const body = await readBody(req);
+      if (!body.confirm) {
+        return sendJson(res, 400, {
+          error: "修改路由器规则前请确认（confirm: true）",
+        });
+      }
+      if (!body.mac) return sendJson(res, 400, { error: "缺少 mac" });
+      const result = await backend.setOnlineDuration(body.mac, body);
+      return sendJson(res, 200, result);
+    }
+
+    if (req.method === "PUT" && pathname === "/api/policy/apps") {
+      const body = await readBody(req);
+      if (!body.confirm) {
+        return sendJson(res, 400, {
+          error: "修改路由器规则前请确认（confirm: true）",
+        });
+      }
+      if (!body.mac) return sendJson(res, 400, { error: "缺少 mac" });
+      const result = await backend.setAppControl(body.mac, body);
+      return sendJson(res, 200, result);
+    }
+
     if (req.method === "GET" && pathname === "/api/time-rules") {
       const url = new URL(req.url, "http://local");
       const mac = url.searchParams.get("mac") || "";

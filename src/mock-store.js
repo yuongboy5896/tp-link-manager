@@ -114,6 +114,19 @@ export class MockStore {
         enable: true,
       },
     ];
+    this.duration = {
+      "AA-BB-CC-11-22-33": { unlimited: false, daily_minutes: 120 },
+    };
+    this.apps = {
+      "AA-BB-CC-11-22-33": {
+        game: { mode: "limit", daily_minutes: 60 },
+        video: { mode: "forbid", daily_minutes: null },
+      },
+      "AA-BB-CC-44-55-66": {
+        game: { mode: "unlimited", daily_minutes: null },
+        video: { mode: "limit", daily_minutes: 45 },
+      },
+    };
   }
 
   async login() {
@@ -169,6 +182,80 @@ export class MockStore {
     const before = this.rules.length;
     this.rules = this.rules.filter((r) => r.key !== key);
     if (this.rules.length === before) throw new Error("规则不存在");
+    return { ok: true };
+  }
+
+  async getDevicePolicy(mac) {
+    const macN = normalizeMac(mac);
+    const device =
+      this.devices.find((d) => d.mac === macN) || {
+        mac: macN,
+        ip: "",
+        name: macN,
+      };
+    const dur = this.duration[macN] || { unlimited: true, daily_minutes: null };
+    const apps = this.apps[macN] || {
+      game: { mode: "unlimited", daily_minutes: null },
+      video: { mode: "unlimited", daily_minutes: null },
+    };
+    const mkApp = (label, typeId, cfg) => ({
+      type_id: typeId,
+      label,
+      mode: cfg.mode || "unlimited",
+      daily_minutes: cfg.mode === "limit" ? cfg.daily_minutes : null,
+      minutes_per_day:
+        cfg.mode === "limit"
+          ? Array(7).fill(cfg.daily_minutes)
+          : [-1, -1, -1, -1, -1, -1, -1],
+      key: null,
+    });
+    return {
+      device,
+      rule_key: null,
+      online_duration: {
+        unlimited: Boolean(dur.unlimited),
+        mode: dur.unlimited ? "unlimited" : "limit",
+        daily_minutes: dur.unlimited ? null : dur.daily_minutes,
+        minutes_per_day: dur.unlimited
+          ? [-1, -1, -1, -1, -1, -1, -1]
+          : Array(7).fill(dur.daily_minutes),
+      },
+      apps: {
+        game: mkApp("游戏", "112", apps.game),
+        video: mkApp("视频直播", "104", apps.video),
+      },
+      time_windows: await this.listTimeRules(macN),
+    };
+  }
+
+  async setOnlineDuration(mac, { unlimited = false, daily_minutes = null, confirm } = {}) {
+    if (!confirm) throw new Error("修改前请确认（confirm: true）");
+    const macN = normalizeMac(mac);
+    this.duration[macN] = {
+      unlimited: Boolean(unlimited),
+      daily_minutes: unlimited ? null : Number(daily_minutes),
+    };
+    return { ok: true };
+  }
+
+  async setAppControl(mac, { game, video, confirm } = {}) {
+    if (!confirm) throw new Error("修改前请确认（confirm: true）");
+    const macN = normalizeMac(mac);
+    const prev = this.apps[macN] || {
+      game: { mode: "unlimited", daily_minutes: null },
+      video: { mode: "unlimited", daily_minutes: null },
+    };
+    const apply = (spec, fallback) => {
+      if (!spec?.mode) return fallback;
+      return {
+        mode: spec.mode,
+        daily_minutes: spec.mode === "limit" ? Number(spec.daily_minutes) : null,
+      };
+    };
+    this.apps[macN] = {
+      game: apply(game, prev.game),
+      video: apply(video, prev.video),
+    };
     return { ok: true };
   }
 

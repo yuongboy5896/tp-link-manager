@@ -3,14 +3,14 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>TP-Link 设备上网时间管理</title>
+  <title>TP-Link 设备上网时长与应用控制</title>
   <link rel="stylesheet" href="/style.css" />
 </head>
 <body>
   <header class="top">
     <div>
-      <h1>TP-Link 设备上网时间</h1>
-      <p class="sub">本地管理 · TL-7DR7270</p>
+      <h1>上网时长与应用控制</h1>
+      <p class="sub">本地管理 · TL-7DR7270 · 行为管理</p>
     </div>
     <div class="status" id="statusBox">检查中…</div>
   </header>
@@ -24,29 +24,77 @@
       <div id="deviceList" class="device-list">加载中…</div>
     </section>
 
-    <section class="panel" id="rulePanel" hidden>
+    <section class="panel" id="policyPanel" hidden>
       <div class="panel-head">
-        <h2>上网时间规则 · <span id="selectedName"></span></h2>
-        <button type="button" id="btnAddRule" class="btn primary">新增规则</button>
+        <h2>策略 · <span id="selectedName"></span></h2>
       </div>
-      <p class="hint">规则表示该时段将限制/控制设备上网（与路由器家长控制类「上网时间」一致）。保存/删除会写入路由器，请确认后再操作。</p>
+      <p class="hint">对应路由器「行为管理」：允许上网时长、游戏/视频直播每日可用时长或禁止。保存会写入路由器，请确认。</p>
+
+      <div class="policy-grid">
+        <section class="policy-card">
+          <h3>1. 设备允许上网时长</h3>
+          <p class="card-tip">每天累计可上网分钟数（-1/不限制表示不限时长）。</p>
+          <div class="mode-row" id="durationModes">
+            <label><input type="radio" name="durationMode" value="unlimited" /> 不限制</label>
+            <label><input type="radio" name="durationMode" value="limit" /> 每日限时</label>
+          </div>
+          <label class="minutes-label">每天分钟数
+            <input type="number" id="durationMinutes" min="0" max="1440" step="5" value="120" />
+          </label>
+          <button type="button" class="btn primary" id="btnSaveDuration">确认保存时长</button>
+        </section>
+
+        <section class="policy-card">
+          <h3>2. 应用控制</h3>
+          <p class="card-tip">游戏（类型 112）、视频直播（类型 104）：不限制 / 每日限时 / 禁止。</p>
+          <div class="app-block">
+            <strong>游戏</strong>
+            <div class="mode-row" id="gameModes">
+              <label><input type="radio" name="gameMode" value="unlimited" /> 不限制</label>
+              <label><input type="radio" name="gameMode" value="limit" /> 每日限时</label>
+              <label><input type="radio" name="gameMode" value="forbid" /> 禁止</label>
+            </div>
+            <label class="minutes-label">每天分钟数
+              <input type="number" id="gameMinutes" min="0" max="1440" step="5" value="60" />
+            </label>
+          </div>
+          <div class="app-block">
+            <strong>视频直播</strong>
+            <div class="mode-row" id="videoModes">
+              <label><input type="radio" name="videoMode" value="unlimited" /> 不限制</label>
+              <label><input type="radio" name="videoMode" value="limit" /> 每日限时</label>
+              <label><input type="radio" name="videoMode" value="forbid" /> 禁止</label>
+            </div>
+            <label class="minutes-label">每天分钟数
+              <input type="number" id="videoMinutes" min="0" max="1440" step="5" value="45" />
+            </label>
+          </div>
+          <button type="button" class="btn primary" id="btnSaveApps">确认保存应用控制</button>
+        </section>
+      </div>
+
+      <div class="panel-head subhead">
+        <h3>允许上网时间段（可选）</h3>
+        <button type="button" id="btnAddRule" class="btn">新增时间段</button>
+      </div>
+      <p class="hint">在时间段内且未超过上方每日时长时，设备才可上网（与路由器说明一致）。</p>
       <div id="ruleList" class="rule-list"></div>
     </section>
   </main>
 
   <dialog id="ruleDialog">
     <form method="dialog" id="ruleForm">
-      <h3 id="dialogTitle">编辑上网时间</h3>
+      <h3 id="dialogTitle">编辑上网时间段</h3>
       <label>名称<input name="name" maxlength="32" required placeholder="例如：工作日晚上" /></label>
       <div class="row">
-        <label>开始<input name="start_time" type="time" required value="21:00" /></label>
-        <label>结束<input name="end_time" type="time" required value="07:00" /></label>
+        <label>开始<input name="start_time" type="time" required value="08:00" /></label>
+        <label>结束<input name="end_time" type="time" required value="22:00" /></label>
       </div>
       <fieldset>
         <legend>重复</legend>
         <div class="days" id="dayChecks"></div>
       </fieldset>
-      <p class="warn">此操作会修改路由器现有上网时间配置，请确认不影响你需要保留的规则。</p>
+      <p class="warn">此操作会修改路由器现有时间段配置。</p>
       <menu>
         <button type="button" class="btn" id="btnCancelDialog" value="cancel">取消</button>
         <button type="submit" class="btn primary" id="btnSaveRule" value="default">确认保存</button>
