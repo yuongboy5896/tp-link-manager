@@ -6,10 +6,10 @@
     "start": "node src/server.js",
     "start:mock": "node src/server.js --mock"
   },
-  "keywords": [],
-  "author": "",
-  "license": "ISC",
-  "description": "",
+  "keywords": ["tp-link", "router", "parental-control", "home-assistant"],
+  "author": "yuongboy5896",
+  "license": "MIT",
+  "description": "Local web UI and Home Assistant integration for TP-Link TL-7DR7270 online duration and app controls",
   "private": true,
   "type": "module",
   "engines": {
