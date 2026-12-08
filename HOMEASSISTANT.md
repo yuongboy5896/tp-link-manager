@@ -47,6 +47,28 @@
 
 更新本集成后请在 HA 中「重新加载」或重启一次，以便注册设备图标静态资源。
 
+### 集成图标不显示？
+
+HA 设备/集成列表里的图标默认请求：
+
+`https://brands.home-assistant.io/tplink_manager/icon.png`
+
+这是官方 brands CDN。自定义集成在未收录前会 404。
+
+**正确改法（HA ≥ 2026.3）：** 把图标放进集成目录的 `brand/`（不要改 CDN 链接）：
+
+```text
+custom_components/tplink_manager/brand/
+  icon.png
+  icon@2x.png
+  logo.png
+  logo@2x.png
+```
+
+本仓库已包含这些文件。复制/更新集成后，**重新加载集成或重启 HA**，本地 `brand/` 会优先于 CDN。
+
+HA 2026.3 之前的版本仍依赖 brands 仓库收录；可临时忽略集成级 logo，实体仍可用 MDI / 设备类型 SVG。
+
 ## 服务
 
 ### `tplink_manager.set_online_duration`
