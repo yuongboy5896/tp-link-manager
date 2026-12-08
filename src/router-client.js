@@ -65,7 +65,63 @@ function linkTypeLabel(type) {
   return t || "未知";
 }
 
+const TERMINAL_TYPE_KIND = {
+  1: "phone",
+  2: "tablet",
+  3: "pc",
+  4: "laptop",
+  5: "tv",
+  6: "printer",
+  10: "camera",
+  11: "doorbell",
+  21: "iot",
+};
+const KIND_LABELS = {
+  phone: "手机",
+  tablet: "平板",
+  pc: "电脑",
+  laptop: "笔记本",
+  camera: "摄像头",
+  doorbell: "门铃",
+  router: "路由/AP",
+  tv: "电视",
+  printer: "打印机",
+  iot: "智能设备",
+  unknown: "未知设备",
+};
+const HOSTNAME_KIND_RULES = [
+  [/iphone|android|phone|手机|huawei|xiaomi.?1[0-9]|redmi/i, "phone"],
+  [/ipad|tablet|pad|平板/i, "tablet"],
+  [/camera|cam[_-]|摄像头|ipc/i, "camera"],
+  [/doorbell|门铃/i, "doorbell"],
+  [/\btv\b|television|电视|smart.?tv/i, "tv"],
+  [/printer|打印|laserjet/i, "printer"],
+  [/router|xdr|易展|mesh|\bap\b|archer|decou/i, "router"],
+  [/tasmota|miio|esp|iot|airpurifier|purifier|zhimi|shelly|sonoff/i, "iot"],
+  [/desktop|laptop|macbook|thinkpad|电脑|pc-/i, "pc"],
+];
+
+function classifyDevice(raw) {
+  const text = `${raw.hostname || ""} ${raw.name || ""}`.trim();
+  let kind = "unknown";
+  for (const [re, matched] of HOSTNAME_KIND_RULES) {
+    if (text && re.test(text)) {
+      kind = matched;
+      break;
+    }
+  }
+  if (kind === "unknown" && String(raw.device_type || "") === "1") kind = "router";
+  if (kind === "unknown") {
+    kind = TERMINAL_TYPE_KIND[String(raw.terminal_type || "")] || "unknown";
+  }
+  return {
+    kind,
+    kind_label: KIND_LABELS[kind] || KIND_LABELS.unknown,
+  };
+}
+
 function toDevice(raw, online) {
+  const classified = classifyDevice(raw);
   return {
     key: raw.key || "",
     name: raw.hostname || raw.name || "匿名主机",
@@ -81,6 +137,10 @@ function toDevice(raw, online) {
     up_speed: Number(raw.up_speed || 0),
     down_speed: Number(raw.down_speed || 0),
     parent_mac: normalizeMac(raw.parent_mac || ""),
+    device_type: String(raw.device_type ?? ""),
+    terminal_type: String(raw.terminal_type ?? ""),
+    kind: classified.kind,
+    kind_label: classified.kind_label,
   };
 }
 

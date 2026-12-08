@@ -10,6 +10,7 @@ from urllib.parse import quote, unquote
 import aiohttp
 
 from .const import APP_TYPE_GAME, APP_TYPE_VIDEO
+from .device_icons import enrich_device
 
 WEEK_KEYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"]
 
@@ -194,15 +195,22 @@ class TPLinkRouter:
             mac = normalize_mac(raw.get("mac", ""))
             if not mac:
                 continue
-            merged[mac] = {
-                "key": raw.get("key", ""),
-                "name": raw.get("hostname") or raw.get("name") or "匿名主机",
-                "hostname": raw.get("hostname") or "",
-                "ip": raw.get("ip") or "",
-                "mac": mac,
-                "online": is_online,
-                "type": str(raw.get("type") or ""),
-            }
+            merged[mac] = enrich_device(
+                {
+                    "key": raw.get("key", ""),
+                    "name": raw.get("hostname") or raw.get("name") or "匿名主机",
+                    "hostname": raw.get("hostname") or "",
+                    "ip": raw.get("ip") or "",
+                    "mac": mac,
+                    "online": is_online,
+                    "type": str(raw.get("type") or ""),
+                    "device_type": str(raw.get("device_type") or ""),
+                    "terminal_type": str(raw.get("terminal_type") or ""),
+                    "terminal_brand": str(raw.get("terminal_brand") or ""),
+                    "terminal_os": str(raw.get("terminal_os") or ""),
+                    "terminal_model": str(raw.get("terminal_model") or ""),
+                }
+            )
         return sorted(
             merged.values(),
             key=lambda d: (not d["online"], d["name"]),

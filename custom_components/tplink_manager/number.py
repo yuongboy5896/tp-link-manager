@@ -45,15 +45,24 @@ class _MinutesBase(CoordinatorEntity[TPLinkCoordinator], NumberEntity):
             identifiers={(DOMAIN, mac)},
             name=self._name,
             manufacturer="TP-Link",
-            model="TL-7DR7270",
+            model=self._kind_label,
+            via_device=(DOMAIN, entry.entry_id),
         )
 
     @property
-    def _name(self) -> str:
+    def _device(self) -> dict:
         for d in self.coordinator.data.get("devices", []):
             if d["mac"] == self._mac:
-                return d.get("name") or self._mac
-        return self._mac
+                return d
+        return {}
+
+    @property
+    def _name(self) -> str:
+        return self._device.get("name") or self._mac
+
+    @property
+    def _kind_label(self) -> str:
+        return self._device.get("kind_label") or "TL-7DR7270 客户端"
 
     @property
     def _policy(self) -> dict:

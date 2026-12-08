@@ -110,6 +110,31 @@ main {
   cursor: pointer;
   transition: border-color 0.15s ease, transform 0.15s ease;
 }
+.device-main {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-width: 0;
+}
+.device-icon {
+  width: 2.4rem;
+  height: 2.4rem;
+  border-radius: 0.7rem;
+  flex: 0 0 auto;
+  background: #5b6b63 center / 58% no-repeat;
+  box-shadow: inset 0 0 0 1px rgba(255,255,255,0.18);
+}
+.device-icon.kind-phone { background-color: #1f7a4c; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%23f4fff9'%3E%3Cpath d='M7 2h10a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2zm5 17a1.25 1.25 0 1 0 0-2.5A1.25 1.25 0 0 0 12 19z'/%3E%3C/svg%3E"); }
+.device-icon.kind-tablet { background-color: #0f6a4d; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%23f4fff9'%3E%3Cpath d='M4 3h16a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zm8 15.25a1 1 0 1 0 0-2 1 1 0 0 0 0 2z'/%3E%3C/svg%3E"); }
+.device-icon.kind-pc,.device-icon.kind-laptop { background-color: #245b8a; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%23eef7ff'%3E%3Cpath d='M3 4h18v12H3V4zm8 14h2v2h4v2H7v-2h4v-2z'/%3E%3C/svg%3E"); }
+.device-icon.kind-camera { background-color: #8a4b1f; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%23fff4e8'%3E%3Ccircle cx='12' cy='12' r='7'/%3E%3Ccircle cx='12' cy='12' r='3' fill='%238a4b1f'/%3E%3C/svg%3E"); }
+.device-icon.kind-doorbell { background-color: #6b3d8f; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%23f7efff'%3E%3Cpath d='M8 3h8a3 3 0 0 1 3 3v10a5 5 0 0 1-5 5h-4a5 5 0 0 1-5-5V6a3 3 0 0 1 3-3zm4 11a2 2 0 1 0 0-4 2 2 0 0 0 0 4z'/%3E%3C/svg%3E"); }
+.device-icon.kind-router { background-color: #1f5a7a; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%23e8f6ff'%3E%3Cpath d='M3 14h18v5H3v-5zm3 2.5a1 1 0 1 0 0-2 1 1 0 0 0 0 2zM8 8a5 5 0 0 1 8 0l-1.4 1.4a3 3 0 0 0-5.2 0L8 8zm2.1 2.1a2 2 0 0 1 3.8 0L12.5 11.5 10.1 10.1z'/%3E%3C/svg%3E"); }
+.device-icon.kind-tv { background-color: #3d4a6b; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%23eef1ff'%3E%3Cpath d='M3 5h18v12H3V5zm6 14h6v2H9v-2z'/%3E%3C/svg%3E"); }
+.device-icon.kind-printer { background-color: #5a5a5a; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%23f2f2f2'%3E%3Cpath d='M7 3h10v5H7V3zm-3 7h16v7h-3v4H7v-4H4v-7zm5 7h6v2H9v-2z'/%3E%3C/svg%3E"); }
+.device-icon.kind-iot { background-color: #0f6a4d; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%23e8f6ee'%3E%3Cpath d='M9 3h6v2h3v14H6V5h3V3zm3 8a2 2 0 1 0 .001 0z'/%3E%3C/svg%3E"); }
+.device-icon.kind-unknown { background-color: #5b6b63; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%23eef2f0'%3E%3Ccircle cx='12' cy='9' r='4'/%3E%3Cpath d='M5 19a7 7 0 0 1 14 0H5z'/%3E%3C/svg%3E"); }
+.badge.kind { color: #3d5a4c; background: #eef6f1; border-color: #cfe0d6; }
 .device:hover, .rule:hover { border-color: #9bb9aa; }
 .device.active {
   border-color: var(--accent);

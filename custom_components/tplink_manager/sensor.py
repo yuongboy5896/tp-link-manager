@@ -15,6 +15,18 @@ from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from .const import DOMAIN
 from .coordinator import TPLinkCoordinator
+from .device_icons import KIND_ICONS
+
+
+def _device_info(entry: ConfigEntry, device: dict) -> DeviceInfo:
+    return DeviceInfo(
+        identifiers={(DOMAIN, device["mac"])},
+        name=device.get("name") or device["mac"],
+        manufacturer="TP-Link",
+        model=device.get("kind_label") or "TL-7DR7270 客户端",
+        via_device=(DOMAIN, entry.entry_id),
+        configuration_url=f"http://{entry.data.get('host', '192.168.0.1')}/",
+    )
 
 
 async def async_setup_entry(
@@ -28,6 +40,7 @@ async def async_setup_entry(
         entities.append(DeviceOnlineSensor(coordinator, entry, mac))
         entities.append(DeviceIpSensor(coordinator, entry, mac))
         entities.append(DeviceTodayOnlineSensor(coordinator, entry, mac))
+        entities.append(DeviceTypeSensor(coordinator, entry, mac))
         entities.append(DeviceDurationSensor(coordinator, entry, mac))
         entities.append(DeviceGameSensor(coordinator, entry, mac))
         entities.append(DeviceVideoSensor(coordinator, entry, mac))
@@ -41,33 +54,47 @@ class _DeviceBase(CoordinatorEntity[TPLinkCoordinator], SensorEntity):
         super().__init__(coordinator)
         self._mac = mac
         self._entry = entry
-        self._attr_device_info = DeviceInfo(
-            identifiers={(DOMAIN, mac)},
-            name=self._device.get("name") or mac,
-            manufacturer="TP-Link",
-            model="TL-7DR7270",
-            via_device=(DOMAIN, entry.entry_id),
-        )
+        self._attr_device_info = _device_info(entry, self._device)
 
     @property
     def _device(self) -> dict:
         for d in self.coordinator.data.get("devices", []):
             if d["mac"] == self._mac:
                 return d
-        return {"mac": self._mac, "name": self._mac, "online": False, "ip": ""}
+        return {
+            "mac": self._mac,
+            "name": self._mac,
+            "online": False,
+            "ip": "",
+            "kind": "unknown",
+            "kind_label": "未知设备",
+            "icon": KIND_ICONS["unknown"],
+            "picture": "unknown.svg",
+        }
 
     @property
     def _policy(self) -> dict:
         return self.coordinator.data.get("policies", {}).get(self._mac, {})
 
+    @property
+    def icon(self) -> str | None:
+        device = self._device
+        if device.get("online"):
+            return device.get("icon") or KIND_ICONS["unknown"]
+        return device.get("icon_offline") or "mdi:lan-disconnect"
+
 
 class DeviceOnlineSensor(_DeviceBase):
     _attr_name = "在线状态"
-    _attr_translation_key = "online"
 
     def __init__(self, coordinator, entry, mac) -> None:
         super().__init__(coordinator, entry, mac)
         self._attr_unique_id = f"{mac}_online"
+
+    @property
+    def entity_picture(self) -> str | None:
+        picture = self._device.get("picture") or "unknown.svg"
+        return f"/api/{DOMAIN}/icons/{picture}"
 
     @property
     def native_value(self) -> str:
@@ -75,10 +102,15 @@ class DeviceOnlineSensor(_DeviceBase):
 
     @property
     def extra_state_attributes(self) -> dict:
+        d = self._device
         return {
             "mac": self._mac,
-            "ip": self._device.get("ip"),
-            "name": self._device.get("name"),
+            "ip": d.get("ip"),
+            "name": d.get("name"),
+            "kind": d.get("kind"),
+            "kind_label": d.get("kind_label"),
+            "terminal_type": d.get("terminal_type"),
+            "device_type": d.get("device_type"),
         }
 
 
@@ -91,19 +123,54 @@ class DeviceIpSensor(_DeviceBase):
         self._attr_unique_id = f"{mac}_ip"
 
     @property
+    def icon(self) -> str | None:
+        return "mdi:ip-network"
+
+    @property
     def native_value(self) -> str:
         return self._device.get("ip") or "unknown"
 
 
+class DeviceTypeSensor(_DeviceBase):
+    _attr_name = "设备类型"
+
+    def __init__(self, coordinator, entry, mac) -> None:
+        super().__init__(coordinator, entry, mac)
+        self._attr_unique_id = f"{mac}_device_kind"
+
+    @property
+    def entity_picture(self) -> str | None:
+        picture = self._device.get("picture") or "unknown.svg"
+        return f"/api/{DOMAIN}/icons/{picture}"
+
+    @property
+    def native_value(self) -> str:
+        return self._device.get("kind_label") or "未知设备"
+
+    @property
+    def extra_state_attributes(self) -> dict:
+        d = self._device
+        return {
+            "kind": d.get("kind"),
+            "terminal_type": d.get("terminal_type"),
+            "device_type": d.get("device_type"),
+            "icon": d.get("icon"),
+            "picture": d.get("picture"),
+        }
+
+
 class DeviceTodayOnlineSensor(_DeviceBase):
     _attr_name = "今日在线时长"
-    _attr_icon = "mdi:clock-outline"
     _attr_native_unit_of_measurement = UnitOfTime.MINUTES
     _attr_state_class = SensorStateClass.TOTAL_INCREASING
 
     def __init__(self, coordinator, entry, mac) -> None:
         super().__init__(coordinator, entry, mac)
         self._attr_unique_id = f"{mac}_today_online_minutes"
+
+    @property
+    def icon(self) -> str | None:
+        return "mdi:clock-outline"
 
     @property
     def _usage(self) -> dict:
@@ -132,11 +199,14 @@ class DeviceTodayOnlineSensor(_DeviceBase):
 
 class DeviceDurationSensor(_DeviceBase):
     _attr_name = "上网时长策略"
-    _attr_icon = "mdi:timer-outline"
 
     def __init__(self, coordinator, entry, mac) -> None:
         super().__init__(coordinator, entry, mac)
         self._attr_unique_id = f"{mac}_duration_policy"
+
+    @property
+    def icon(self) -> str | None:
+        return "mdi:timer-outline"
 
     @property
     def native_value(self) -> str:
@@ -152,11 +222,14 @@ class DeviceDurationSensor(_DeviceBase):
 
 class DeviceGameSensor(_DeviceBase):
     _attr_name = "游戏控制"
-    _attr_icon = "mdi:controller-classic"
 
     def __init__(self, coordinator, entry, mac) -> None:
         super().__init__(coordinator, entry, mac)
         self._attr_unique_id = f"{mac}_game_policy"
+
+    @property
+    def icon(self) -> str | None:
+        return "mdi:controller-classic"
 
     @property
     def native_value(self) -> str:
@@ -169,11 +242,14 @@ class DeviceGameSensor(_DeviceBase):
 
 class DeviceVideoSensor(_DeviceBase):
     _attr_name = "视频直播控制"
-    _attr_icon = "mdi:video-wireless"
 
     def __init__(self, coordinator, entry, mac) -> None:
         super().__init__(coordinator, entry, mac)
         self._attr_unique_id = f"{mac}_video_policy"
+
+    @property
+    def icon(self) -> str | None:
+        return "mdi:video-wireless"
 
     @property
     def native_value(self) -> str:

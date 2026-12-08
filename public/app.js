@@ -92,15 +92,20 @@ async function loadDevices() {
   el.deviceList.innerHTML = devices
     .map((d) => {
       const active = d.mac === state.selectedMac ? "active" : "";
+      const kind = d.kind || "unknown";
       return `<div class="device ${active}" data-mac="${esc(d.mac)}">
-        <div>
-          <div><strong>${esc(d.name)}</strong>
-            <span class="badge ${d.online ? "on" : "off"}">${d.online ? "在线" : "离线"}</span>
-          </div>
-          <div class="meta">
-            <span>IP ${esc(d.ip || "-")}</span>
-            <span>MAC ${esc(d.mac)}</span>
-            <span>${esc(d.type_label || "")}</span>
+        <div class="device-main">
+          <span class="device-icon kind-${esc(kind)}" title="${esc(d.kind_label || "")}" aria-hidden="true"></span>
+          <div>
+            <div><strong>${esc(d.name)}</strong>
+              <span class="badge ${d.online ? "on" : "off"}">${d.online ? "在线" : "离线"}</span>
+              <span class="badge kind">${esc(d.kind_label || "未知设备")}</span>
+            </div>
+            <div class="meta">
+              <span>IP ${esc(d.ip || "-")}</span>
+              <span>MAC ${esc(d.mac)}</span>
+              <span>${esc(d.type_label || "")}</span>
+            </div>
           </div>
         </div>
         <button type="button" class="btn" data-select="${esc(d.mac)}">设置策略</button>

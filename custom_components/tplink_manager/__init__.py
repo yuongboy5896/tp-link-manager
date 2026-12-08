@@ -3,9 +3,11 @@
 from __future__ import annotations
 
 import logging
+from pathlib import Path
 from typing import Any
 
 import voluptuous as vol
+from homeassistant.components.http import StaticPathConfig
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import CONF_HOST, CONF_PASSWORD
 from homeassistant.core import HomeAssistant, ServiceCall
@@ -28,9 +30,11 @@ from .coordinator import TPLinkCoordinator
 from .router import TPLinkRouter
 
 _LOGGER = logging.getLogger(__name__)
+_ICONS_REGISTERED = False
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
+    global _ICONS_REGISTERED
     session = async_get_clientsession(hass)
     router = TPLinkRouter(
         entry.data[CONF_HOST],
@@ -40,6 +44,19 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     scan = entry.data.get(CONF_SCAN_INTERVAL, DEFAULT_SCAN_INTERVAL)
     coordinator = TPLinkCoordinator(hass, router, scan)
     await coordinator.async_config_entry_first_refresh()
+
+    if not _ICONS_REGISTERED:
+        icons_dir = Path(__file__).parent / "icons"
+        await hass.http.async_register_static_paths(
+            [
+                StaticPathConfig(
+                    f"/api/{DOMAIN}/icons",
+                    str(icons_dir),
+                    False,
+                )
+            ]
+        )
+        _ICONS_REGISTERED = True
 
     hass.data.setdefault(DOMAIN, {})
     hass.data[DOMAIN][entry.entry_id] = {
