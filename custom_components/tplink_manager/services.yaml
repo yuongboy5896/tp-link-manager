@@ -1,0 +1,74 @@
+set_online_duration:
+  name: 设置设备上网时长
+  description: 设置指定 MAC 设备的每日允许上网分钟数，或关闭限制。
+  fields:
+    mac:
+      name: MAC
+      description: 设备 MAC，格式 AA-BB-CC-DD-EE-FF
+      required: true
+      example: "AA-BB-CC-11-22-33"
+      selector:
+        text:
+    mode:
+      name: 模式
+      required: true
+      example: "limit"
+      selector:
+        select:
+          options:
+            - "unlimited"
+            - "limit"
+    daily_minutes:
+      name: 每日分钟
+      description: mode=limit 时必填
+      example: 120
+      selector:
+        number:
+          min: 0
+          max: 1440
+          step: 5
+          unit_of_measurement: min
+
+set_app_control:
+  name: 设置应用控制
+  description: 设置游戏 / 视频直播的不限制、每日限时或禁止。
+  fields:
+    mac:
+      name: MAC
+      required: true
+      selector:
+        text:
+    game_mode:
+      name: 游戏模式
+      selector:
+        select:
+          options:
+            - "unlimited"
+            - "limit"
+            - "forbid"
+    game_minutes:
+      name: 游戏每日分钟
+      selector:
+        number:
+          min: 0
+          max: 1440
+          step: 5
+    video_mode:
+      name: 视频直播模式
+      selector:
+        select:
+          options:
+            - "unlimited"
+            - "limit"
+            - "forbid"
+    video_minutes:
+      name: 视频直播每日分钟
+      selector:
+        number:
+          min: 0
+          max: 1440
+          step: 5
+
+refresh:
+  name: 刷新
+  description: 立即从路由器拉取设备与策略。

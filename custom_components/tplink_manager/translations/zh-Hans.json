@@ -1,0 +1,22 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "TP-Link 管理",
+        "description": "连接局域网内的 TL-7DR7270 路由器。",
+        "data": {
+          "host": "路由器 IP",
+          "password": "管理密码",
+          "scan_interval": "刷新间隔（秒）"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "无法登录路由器，请检查地址和密码。",
+      "unknown": "未知错误"
+    },
+    "abort": {
+      "already_configured": "该路由器已配置"
+    }
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "TP-Link Manager",
+        "description": "Connect to TL-7DR7270 router (local LAN).",
+        "data": {
+          "host": "Router IP",
+          "password": "Admin password",
+          "scan_interval": "Scan interval (seconds)"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Cannot login to router. Check host/password.",
+      "unknown": "Unexpected error"
+    },
+    "abort": {
+      "already_configured": "This router is already configured"
+    }
+  }
+}

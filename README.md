@@ -70,6 +70,12 @@ npm run start:mock
   - 禁止应用：`rule.forbid_app_type`
   - 允许时间段：`time_mngt` + `rule.time`
 
+## Home Assistant
+
+自定义集成见 `custom_components/tplink_manager/`，安装与自动化示例见 [HOMEASSISTANT.md](./HOMEASSISTANT.md)。
+
+可在 HA 中：查看设备在线状态、设置每日上网时长、控制游戏/视频直播（限时或禁止）。
+
 ## 目录
 
 ```
@@ -79,6 +85,8 @@ src/server.js         # 本地 HTTP 服务
 src/router-client.js  # 真实路由器客户端
 src/mock-store.js     # mock 数据
 public/               # 网页界面
+custom_components/    # Home Assistant 自定义集成
+HOMEASSISTANT.md      # HA 安装与用法
 ```
 
 ## 注意
