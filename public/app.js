@@ -91,11 +91,12 @@ async function loadRules() {
   const device = state.devices.find((d) => d.mac === state.selectedMac);
   el.selectedName.textContent = device ? device.name : state.selectedMac;
   el.rulePanel.hidden = false;
+  el.rulePanel.scrollIntoView({ behavior: "smooth", block: "start" });
   el.ruleList.textContent = "加载中…";
   const { rules } = await api(`/api/time-rules?mac=${encodeURIComponent(state.selectedMac)}`);
   state.rules = rules;
   if (!rules.length) {
-    el.ruleList.innerHTML = `<div class="empty">该设备暂无上网时间规则</div>`;
+    el.ruleList.innerHTML = `<div class="empty">该设备暂无上网时间规则。可点击右上角「新增规则」添加（对应路由器「行为管理」中的允许上网时段）。</div>`;
     return;
   }
   el.ruleList.innerHTML = rules
@@ -110,8 +111,8 @@ async function loadRules() {
           </div>
         </div>
         <div class="rule-actions">
-          <button type="button" class="btn" data-edit="${esc(r.key)}">编辑</button>
-          <button type="button" class="btn danger" data-del="${esc(r.key)}">删除</button>
+          <button type="button" class="btn" data-edit="${esc(r.key)}" ${r.system ? "disabled" : ""}>编辑</button>
+          <button type="button" class="btn danger" data-del="${esc(r.key)}" ${r.system ? "disabled" : ""}>删除</button>
         </div>
       </div>`;
     })
@@ -214,8 +215,15 @@ el.deviceList.addEventListener("click", async (ev) => {
   const mac = btn?.dataset.select || row?.dataset.mac;
   if (!mac) return;
   state.selectedMac = mac;
-  await loadDevices();
-  await loadRules();
+  try {
+    await loadDevices();
+    await loadRules();
+  } catch (err) {
+    el.rulePanel.hidden = false;
+    el.rulePanel.scrollIntoView({ behavior: "smooth", block: "start" });
+    el.ruleList.innerHTML = `<div class="empty">加载时段失败：${esc(err.message)}</div>`;
+    alert(`管理时段失败：${err.message}`);
+  }
 });
 
 el.ruleList.addEventListener("click", (ev) => {

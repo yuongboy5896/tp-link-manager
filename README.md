@@ -62,7 +62,7 @@ npm run start:mock
 - 产品页确认：`TL-7DR7270`，接口风格为 TP-Link `stok` + `/ds`
 - 登录前 `get_encrypt_info`；本机实测 `encrypt_type` 含 `"3"`，密码字段为 `md5(明文 + ":" + nonce)`
 - 设备：`hosts_info` 的 `online_host` / `offline_host`
-- 上网时间：优先 `hosts_info.limit_time`（增删改）；若固件差异再回退尝试 `plan_rule`
+- 上网时间：本机固件走「行为管理」`behave_manage`（`time_mngt` 时段计划 + `rule` 按 MAC/IP 组绑定），不是空的 `hosts_info.limit_time`
 
 ## 目录
 
