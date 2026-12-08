@@ -1,6 +1,6 @@
 # 可选：通过本机 Node 服务 (npm start) 调用 REST。
-# 复制内容到 HA configuration.yaml，或放入 packages/ 并启用 homeassistant.packages。
 # 将 HOST 换成运行网页服务的电脑局域网 IP。
+# 推荐优先使用 custom_components/tplink_manager（直连路由器）。
 
 rest_command:
   tplink_set_duration:
@@ -15,6 +15,4 @@ rest_command:
     method: PUT
     content_type: "application/json"
     payload: >-
-      {"mac":"{{ mac }}","confirm":true,"game":{"mode":"{{ game_mode }}","daily_minutes":{{ game_minutes | default(60) }},"video":{"mode":"{{ video_mode }}","daily_minutes":{{ video_minutes | default(45) }}}
-
-# 推荐优先使用 custom_components/tplink_manager（直连路由器，实体更完整）。
+      {"mac":"{{ mac }}","confirm":true,"game":{"mode":"{{ game_mode }}","daily_minutes":{{ game_minutes | default(60) }}},"video":{"mode":"{{ video_mode }}","daily_minutes":{{ video_minutes | default(45) }}}}
