@@ -41,6 +41,35 @@ npm run start:mock
 
 浏览器打开：http://127.0.0.1:8787/
 
+## CLI（无交互）
+
+编码代理与脚本请用 CLI，不要依赖网页确认框。结构为 `resource + verb`，每个输入都能用 flag 表达。根命令 `--help` 只列出资源；子命令各自带 `--help` 与 Examples。
+
+```powershell
+npm run cli -- --help
+npm run cli -- status --mock
+npm run cli -- device list --mock --json
+npm run cli -- device get --mac AA-BB-CC-11-22-33 --mock
+npm run cli -- usage get --mac AA-BB-CC-11-22-33 --mock
+npm run cli -- policy get --mac AA-BB-CC-11-22-33 --mock
+npm run cli -- time-rule list --mock
+```
+
+写操作默认不执行。先 `--dry-run` 预览，确认后再加 `--yes`：
+
+```powershell
+npm run cli -- policy duration set --mac AA-BB-CC-11-22-33 --minutes 90 --mock --dry-run
+npm run cli -- policy duration set --mac AA-BB-CC-11-22-33 --minutes 90 --mock --yes
+npm run cli -- policy apps set --mac AA-BB-CC-11-22-33 --game-mode limit --game-minutes 45 --mock --yes
+npm run cli -- time-rule create --mac 11-22-33-44-55-66 --name 书房夜间 --start 22:00 --end 07:00 --days mon,tue,wed,thu,fri --mock --yes
+```
+
+同一成功写入再执行一次会输出 `already done`，不会重复副作用。默认打印给人看的短文本，并带上 `mac`、分钟数、规则 `key`；加 `--json` 得到机器可读结果。
+
+无 `config.json`、密码仍是占位符、或传入 `--mock` 时走本地假数据。CLI 的 mock 状态写在 `.mock-cli-state.json`（已忽略提交），与网页进程内 mock 分开。密码只从本地 `config.json` 读取，CLI 任何输出都不包含密码。
+
+也可用：`node src/cli.js device list --mock`
+
 ## 功能
 
 - 设备列表：名称、IP、MAC、在线/离线、有线/无线等
@@ -84,6 +113,7 @@ npm run start:mock
 config.example.json   # 配置模板（无真实密码）
 config.json           # 你本地创建（勿提交）
 src/server.js         # 本地 HTTP 服务
+src/cli.js            # 无交互 CLI（resource + verb）
 src/router-client.js  # 真实路由器客户端
 src/mock-store.js     # mock 数据
 public/               # 网页界面
