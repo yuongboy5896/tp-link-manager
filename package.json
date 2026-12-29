@@ -4,7 +4,9 @@
   "main": "index.js",
   "scripts": {
     "start": "node src/server.js",
-    "start:mock": "node src/server.js --mock"
+    "start:mock": "node src/server.js --mock",
+    "cli": "node src/cli.js",
+    "cli:mock": "node src/cli.js --mock"
   },
   "keywords": ["tp-link", "router", "parental-control", "home-assistant"],
   "author": "yuongboy5896",
